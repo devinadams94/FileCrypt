@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>FileCrypt</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f5fe0'/%3E%3Cpath d='M11 15v-3a5 5 0 0 1 10 0v3' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3Crect x='8.5' y='15' width='15' height='10' rx='2.5' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/app.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1>FileCrypt</h1>
+    <div class="status" id="status" role="status" aria-live="polite">
+      <span class="dot" id="status-dot"></span>
+      <span id="status-text">Opening a sealed channel…</span>
+      <button type="button" class="link" id="status-retry" hidden>Retry</button>
+    </div>
+  </header>
+
+  <main>
+    <noscript><p class="notice danger">FileCrypt needs JavaScript: it seals your passwords and keys in the browser before they are sent.</p></noscript>
+
+    <div class="segmented wide" role="tablist" aria-label="What to do">
+      <button type="button" role="tab" id="mode-encrypt" data-mode="encrypt" aria-selected="true">Encrypt</button>
+      <button type="button" role="tab" id="mode-decrypt" data-mode="decrypt" aria-selected="false">Decrypt</button>
+    </div>
+
+    <section class="card keys" id="keys-card" hidden aria-labelledby="keys-title">
+      <h2 id="keys-title">Save your new key pair</h2>
+      <p class="key-line"><strong id="keys-name"></strong> <span class="muted" id="keys-kind"></span></p>
+      <p class="mono" id="keys-id"></p>
+      <p>The server has not kept this key. Save the private key file now and remember its password: without both, files locked to this key cannot be opened by anyone.</p>
+      <div class="row">
+        <button type="button" class="primary" id="save-private">Save private key (.fckey)</button>
+        <button type="button" id="save-public">Save public key (.fcpub)</button>
+        <span class="muted" id="keys-saved" hidden>Private key saved.</span>
+      </div>
+      <p class="muted small">The public key file is safe to share: others use it to encrypt files only you can open.</p>
+    </section>
+
+    <section class="card" aria-label="Files">
+      <div class="drop" id="drop">
+        <p><strong id="drop-title">Drop files to encrypt</strong> or <button type="button" class="link" id="choose">choose files</button></p>
+        <p class="muted small" id="drop-hint"></p>
+        <input type="file" id="file-input" multiple hidden>
+      </div>
+      <ul class="files" id="file-list"></ul>
+      <div class="row end" id="list-actions" hidden>
+        <button type="button" class="link" id="save-all" hidden>Save all</button>
+        <button type="button" class="link" id="clear">Clear list</button>
+      </div>
+    </section>
+
+    <section class="card" id="encrypt-options" aria-label="Encryption options">
+      <label class="field">
+        <span class="label">Format</span>
+        <select id="format"></select>
+      </label>
+      <p id="format-summary"></p>
+      <p class="muted small" id="format-details"></p>
+
+      <div class="field">
+        <span class="label" id="lock-label">Lock with</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="lock-label" id="lock">
+          <button type="button" role="radio" data-lock="password" aria-checked="true">Password</button>
+          <button type="button" role="radio" data-lock="new-key" aria-checked="false">New key pair</button>
+          <button type="button" role="radio" data-lock="public-key" aria-checked="false">Existing key</button>
+        </div>
+        <p class="muted small" id="lock-note" hidden></p>
+      </div>
+
+      <div id="lock-password" class="panel">
+        <label class="field">
+          <span class="label">Password</span>
+          <span class="with-buttons">
+            <input type="password" id="password" autocomplete="new-password" spellcheck="false">
+            <button type="button" id="password-show" aria-pressed="false">Show</button>
+            <button type="button" id="password-generate">Generate</button>
+          </span>
+        </label>
+        <div class="meter" id="password-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <p class="small" id="password-strength" aria-live="polite"></p>
+        <label class="field" id="password-confirm-field">
+          <span class="label">Repeat password</span>
+          <input type="password" id="password-confirm" autocomplete="new-password" spellcheck="false">
+        </label>
+        <p class="notice" id="password-generated" hidden>This passphrase was made for you and is not stored anywhere. Save it in a password manager before you encrypt. <button type="button" class="link" id="password-copy">Copy</button></p>
+      </div>
+
+      <div id="lock-new-key" class="panel" hidden>
+        <label class="field">
+          <span class="label">Name for the key</span>
+          <input type="text" id="key-name" maxlength="60" placeholder="e.g. Work laptop" autocomplete="off">
+        </label>
+        <label class="field">
+          <span class="label">Kind</span>
+          <select id="key-kind"></select>
+        </label>
+        <p class="muted small" id="key-kind-summary"></p>
+        <label class="field">
+          <span class="label">Password for the private key</span>
+          <span class="with-buttons">
+            <input type="password" id="key-password" autocomplete="new-password" spellcheck="false">
+            <button type="button" id="key-password-show" aria-pressed="false">Show</button>
+            <button type="button" id="key-password-generate">Generate</button>
+          </span>
+        </label>
+        <div class="meter" id="key-password-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <p class="small" id="key-password-strength" aria-live="polite"></p>
+        <label class="field" id="key-password-confirm-field">
+          <span class="label">Repeat password</span>
+          <input type="password" id="key-password-confirm" autocomplete="new-password" spellcheck="false">
+        </label>
+        <p class="notice" id="key-password-generated" hidden>This passphrase was made for you and is not stored anywhere. Save it in a password manager: the key file is useless without it. <button type="button" class="link" id="key-password-copy">Copy</button></p>
+        <p class="muted small">A key pair is created on the server, sealed, sent to you, and forgotten. You will be asked to save it.</p>
+      </div>
+
+      <div id="lock-public-key" class="panel" hidden>
+        <div class="field">
+          <span class="label">Key file</span>
+          <span class="with-buttons">
+            <button type="button" id="public-key-choose">Choose a .fcpub file…</button>
+            <span class="muted" id="public-key-none">No key chosen</span>
+          </span>
+          <input type="file" id="public-key-input" accept=".fcpub,.fckey,application/json" hidden>
+        </div>
+        <p id="public-key-info" hidden><strong id="public-key-name"></strong> <span class="muted" id="public-key-kind"></span><br><span class="mono" id="public-key-id"></span></p>
+        <p class="muted small">Only the holder of the matching private key can open what you encrypt. No password is involved, and nothing secret is sent.</p>
+      </div>
+    </section>
+
+    <section class="card" id="decrypt-options" aria-label="Decryption options" hidden>
+      <label class="field">
+        <span class="label">Password</span>
+        <span class="with-buttons">
+          <input type="password" id="unlock-password" autocomplete="off" spellcheck="false">
+          <button type="button" id="unlock-password-show" aria-pressed="false">Show</button>
+        </span>
+      </label>
+      <p class="muted small">For a file locked to a key pair, this is the password of your key.</p>
+      <div class="field">
+        <span class="label">Private key <span class="muted">(only for files locked to a key pair)</span></span>
+        <span class="with-buttons">
+          <button type="button" id="unlock-key-choose">Choose a .fckey file…</button>
+          <span class="muted" id="unlock-key-none">No key chosen</span>
+          <button type="button" class="link" id="unlock-key-remove" hidden>Remove</button>
+        </span>
+        <input type="file" id="unlock-key-input" accept=".fckey,application/json" hidden>
+      </div>
+      <p id="unlock-key-info" hidden><strong id="unlock-key-name"></strong> <span class="muted" id="unlock-key-kind"></span><br><span class="mono" id="unlock-key-id"></span></p>
+      <p class="muted small">The format is recognised automatically. Your key file is sealed before it is sent and is not kept.</p>
+    </section>
+
+    <p class="notice danger" id="error" role="alert" hidden></p>
+
+    <div class="row actions">
+      <button type="button" class="primary large" id="go" disabled>Encrypt</button>
+      <span class="muted" id="go-note"></span>
+    </div>
+  </main>
+
+  <footer>
+    <details>
+      <summary>How your files and keys are protected</summary>
+      <ul>
+        <li><strong>Files</strong> are sent to this server, encrypted or decrypted there, and sent back. They travel inside <span id="about-connection">the connection</span>, exist on the server only while that happens, and are deleted as soon as you have the result (or after <span id="about-ttl">a few</span> minutes).</li>
+        <li><strong>Passwords and keys</strong> get a second envelope of their own, the sealed channel: one-time X25519 and ML-KEM-1024 keys made in this page. Someone who recorded the traffic could not read them even after breaking the connection's encryption, including with a future quantum computer.</li>
+        <li><strong>Nothing is kept.</strong> There are no accounts. The server stores no password, no key and no file.</li>
+        <li><strong>The server sees your files.</strong> If that is not acceptable for a particular file, use the FileCrypt desktop app, which never sends anything anywhere.</li>
+      </ul>
+    </details>
+  </footer>
+
+  <dialog id="confirm">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-text"></p>
+    <div class="row end">
+      <button type="button" id="confirm-cancel">Go back</button>
+      <button type="button" class="primary" id="confirm-ok"></button>
+    </div>
+  </dialog>
+</body>
+</html>
